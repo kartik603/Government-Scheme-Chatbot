@@ -1,0 +1,915 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🇮🇳 Government Schemes Chatbot - AI Assistant</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        :root {
+            --primary: #667eea;
+            --secondary: #764ba2;
+            --accent: #f093fb;
+            --bg-main: #0f1419;
+            --bg-secondary: #1a2332;
+            --bg-tertiary: #252d3d;
+            --text-light: #e0e0e0;
+            --text-muted: #a0a8b8;
+            --border: #3a4452;
+            --card-hover: #2d3a4d;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #0f1419 0%, #1a1a2e 100%);
+            min-height: 100vh;
+            padding: 20px;
+            transition: background 0.3s;
+            color: var(--text-light);
+        }
+        
+        .main-container {
+            max-width: 1400px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: 350px 1fr;
+            gap: 20px;
+            height: calc(100vh - 40px);
+        }
+        
+        .sidebar {
+            background: var(--bg-secondary);
+            border-radius: 15px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+            padding: 20px;
+            border: 1px solid var(--border);
+        }
+        
+        body.dark-mode .sidebar {
+            background: var(--bg-tertiary);
+            color: var(--text-light);
+        }
+        
+        .sidebar-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+        
+        .sidebar-header h3 {
+            font-size: 18px;
+        }
+        
+        .toggle-btn {
+            width: 40px;
+            height: 40px;
+            border: none;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            color: white;
+            cursor: pointer;
+            font-size: 20px;
+            transition: transform 0.3s;
+        }
+        
+        .toggle-btn:hover {
+            transform: rotate(20deg);
+        }
+        
+        .section {
+            margin-bottom: 25px;
+        }
+        
+        .section-title {
+            font-size: 12px;
+            text-transform: uppercase;
+            color: var(--primary);
+            font-weight: 700;
+            margin-bottom: 10px;
+            letter-spacing: 1px;
+        }
+        
+        .quick-btn {
+            width: 100%;
+            padding: 10px;
+            margin-bottom: 8px;
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 13px;
+            transition: all 0.3s;
+            text-align: left;
+            max-height: 40px;
+            overflow: hidden;
+            white-space: nowrap;
+            text-overflow: ellipsis;
+            color: var(--text-light);
+        }
+        
+        .quick-btn:hover {
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            color: white;
+            border: none;
+            transform: translateX(5px);
+        }
+        
+        .chat-container {
+            background: var(--bg-secondary);
+            border-radius: 15px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            border: 1px solid var(--border);
+        }
+        
+        body.dark-mode .chat-container {
+            background: var(--bg-tertiary);
+            color: var(--text-light);
+        }
+        
+        .chat-header {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+            color: white;
+            padding: 25px;
+            border-radius: 15px 15px 0 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .header-info h1 {
+            font-size: 26px;
+            margin-bottom: 5px;
+        }
+        
+        .header-info p {
+            font-size: 13px;
+            opacity: 0.9;
+        }
+        
+        .stats {
+            display: flex;
+            gap: 15px;
+            font-size: 12px;
+        }
+        
+        .stat-item {
+            background: rgba(255, 255, 255, 0.2);
+            padding: 8px 12px;
+            border-radius: 6px;
+        }
+        
+        .chat-box {
+            flex: 1;
+            overflow-y: auto;
+            padding: 25px;
+            background: var(--bg-main);
+        }
+        
+        .message {
+            margin-bottom: 18px;
+            animation: slideIn 0.3s ease-out;
+        }
+        
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        .user-message {
+            display: flex;
+            justify-content: flex-end;
+        }
+        
+        .user-message .text {
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            color: white;
+            padding: 12px 16px;
+            border-radius: 18px;
+            max-width: 65%;
+            word-wrap: break-word;
+            font-size: 14px;
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
+        }
+        
+        .bot-message {
+            display: flex;
+            justify-content: flex-start;
+        }
+        
+        .bot-message .text {
+            background: var(--bg-secondary);
+            color: var(--text-light);
+            padding: 14px 16px;
+            border-radius: 18px;
+            max-width: 85%;
+            word-wrap: break-word;
+            font-size: 14px;
+            line-height: 1.6;
+            border: 1px solid var(--border);
+        }
+        
+        body.dark-mode .bot-message .text {
+            background: var(--bg-tertiary);
+            color: var(--text-light);
+            border: 1px solid var(--border);
+        }
+        
+        .scheme-card {
+            background: var(--bg-secondary);
+            border-left: 4px solid var(--primary);
+            padding: 12px;
+            margin: 8px 0;
+            border-radius: 6px;
+            font-size: 13px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+            transition: all 0.3s;
+            border: 1px solid var(--border);
+            color: var(--text-light);
+        }
+        
+        body.dark-mode .scheme-card {
+            background: var(--bg-tertiary);
+            border-left-color: var(--accent);
+        }
+        
+        .scheme-card:hover {
+            transform: translateX(5px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.2);
+        }
+        
+        .scheme-card strong {
+            color: var(--primary);
+        }
+        
+        .scheme-card .fav-btn {
+            float: right;
+            background: none;
+            border: none;
+            font-size: 16px;
+            cursor: pointer;
+            opacity: 0.6;
+            transition: all 0.2s;
+        }
+        
+        .scheme-card .fav-btn:hover {
+            opacity: 1;
+        }
+        
+        .scheme-card .fav-btn.favorited {
+            opacity: 1;
+            color: #ff6b6b;
+        }
+        
+        .input-area {
+            padding: 20px;
+            background: var(--bg-secondary);
+            border-top: 1px solid var(--border);
+            display: flex;
+            gap: 12px;
+            border-radius: 0 0 15px 15px;
+        }
+        
+        body.dark-mode .input-area {
+            background: var(--bg-tertiary);
+        }
+        
+        .input-area input {
+            flex: 1;
+            border: 2px solid var(--border);
+            border-radius: 25px;
+            padding: 12px 16px;
+            font-size: 14px;
+            outline: none;
+            transition: all 0.3s;
+            background: var(--bg-tertiary);
+            color: var(--text-light);
+        }
+        
+        .input-area input::placeholder {
+            color: var(--text-muted);
+        }
+        
+        .input-area input:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.2);
+        }
+        
+        .input-area button {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+            color: white;
+            border: none;
+            border-radius: 25px;
+            padding: 12px 28px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.2s;
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
+        }
+        
+        .input-area button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(102, 126, 234, 0.4);
+        }
+        
+        .input-area button:active {
+            transform: translateY(0);
+        }
+        
+        .empty-state {
+            text-align: center;
+            padding: 40px 20px;
+            color: var(--text-muted);
+        }
+        
+        .empty-state-icon {
+            font-size: 48px;
+            margin-bottom: 15px;
+        }
+        
+        .category-filter {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 15px;
+        }
+        
+        .category-tag {
+            padding: 6px 12px;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            color: white;
+            border-radius: 20px;
+            font-size: 12px;
+            cursor: pointer;
+            transition: all 0.3s;
+            border: 2px solid transparent;
+        }
+        
+        .category-tag:hover {
+            transform: scale(1.05);
+            filter: brightness(1.1);
+        }
+        
+        @media (max-width: 1024px) {
+            .main-container {
+                grid-template-columns: 1fr;
+            }
+            .sidebar {
+                max-height: 200px;
+                margin-bottom: 10px;
+            }
+        }
+        
+        .scroll-indicator {
+            position: absolute;
+            bottom: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: var(--text-muted);
+            font-size: 12px;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+        
+        .chat-box:hover .scroll-indicator {
+            opacity: 1;
+        }
+
+        /* Toast */
+        .toast {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0,0,0,0.8);
+            color: white;
+            padding: 10px 16px;
+            border-radius: 8px;
+            font-size: 14px;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.25s;
+        }
+        .toast.show { opacity: 1; pointer-events: auto; }
+    </style>
+</head>
+<body>
+    <div class="main-container">
+        <!-- Sidebar -->
+        <div class="sidebar">
+            <div class="sidebar-header">
+                <h3>⚙️ Menu</h3>
+                <button class="toggle-btn" onclick="toggleDarkMode()" title="Toggle Dark Mode">🌙</button>
+            </div>
+            
+            <div class="section">
+                <div class="section-title">🔥 Popular Queries</div>
+                <div id="popularQueries"></div>
+            </div>
+            
+            <div class="section">
+                <div class="section-title">⭐ Favorites</div>
+                <div id="favoritesList"></div>
+            </div>
+            
+            <div class="section">
+                <div style="display:flex;align-items:center;justify-content:space-between;">
+                    <div class="section-title">📜 Recent Searches</div>
+                    <button class="quick-btn" style="width:auto;padding:6px 10px;font-size:12px;" onclick="clearHistory()">Clear History</button>
+                </div>
+                <div id="historyList"></div>
+            </div>
+        </div>
+        
+        <!-- Main Chat Area -->
+        <div class="chat-container">
+            <div class="chat-header">
+                <div class="header-info">
+                    <h1>🇮🇳 Government Schemes AI</h1>
+                    <p>Discover the perfect government scheme for you</p>
+                </div>
+                <div class="stats">
+                    <div class="stat-item">35+ Schemes</div>
+                    <div class="stat-item">13 Categories</div>
+                    <div class="stat-item">AI Powered</div>
+                    <button id="exportBtn" class="quick-btn" style="width:auto;padding:6px 10px;font-size:13px;margin-left:8px;" onclick="exportChatPdf()">Export PDF</button>
+                    <button class="quick-btn" style="width:auto;padding:6px 10px;font-size:13px;margin-left:8px;" onclick="newChat()">New Chat</button>
+                </div>
+            </div>
+            
+            <div class="chat-box" id="chatBox">
+                <div class="empty-state">
+                    <div class="empty-state-icon">👋</div>
+                    <h3>Welcome to Government Schemes Chatbot!</h3>
+                    <p style="margin-top: 10px;">Ask me about schemes for:<br>Farmers • Women • Health • Business • Education<br>Or use the quick options on the left!</p>
+                </div>
+            </div>
+            
+            <div class="input-area">
+                <input type="text" id="messageInput" placeholder="Search schemes, eligibility, benefits..." autocomplete="off">
+                <button onclick="sendMessage()">Send</button>
+            </div>
+        </div>
+    </div>
+    
+    <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+    <script>
+        const chatBox = document.getElementById('chatBox');
+        const messageInput = document.getElementById('messageInput');
+        let isChatting = false;
+        let favorites = [];
+        
+        // Session Management
+        const SESSION_KEY = 'gov_schemes_session';
+        
+        function getSession() {
+            let session = JSON.parse(localStorage.getItem(SESSION_KEY)) || {};
+            if (!session.id) {
+                session.id = 'session_' + Date.now();
+                session.created = new Date().toISOString();
+                session.darkMode = false;
+                saveSession(session);
+            }
+            return session;
+        }
+        
+        function saveSession(session) {
+            localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+        }
+        
+        function updateSession(updates) {
+            let session = getSession();
+            session = { ...session, ...updates };
+            saveSession(session);
+            return session;
+        }
+        
+        // Initialize app on page load
+        function initializeApp() {
+            const session = getSession();
+            if (session.darkMode) {
+                document.body.classList.add('dark-mode');
+            }
+            loadPopularQueries();
+            loadFavorites();
+            loadHistory();
+            messageInput.focus();
+        }
+        
+        function loadPopularQueries() {
+            fetch('/popular-queries')
+                .then(r => r.json())
+                .then(data => {
+                    const container = document.getElementById('popularQueries');
+                    container.innerHTML = '';
+                    data.queries.forEach(q => {
+                        const btn = document.createElement('button');
+                        btn.className = 'quick-btn';
+                        btn.textContent = '🔥 ' + q;
+                        btn.title = q;
+                        btn.onclick = () => { messageInput.value = q; sendMessage(); };
+                        container.appendChild(btn);
+                    });
+                })
+                .catch(e => console.error('Error loading popular queries:', e));
+        }
+        
+        function loadFavorites() {
+            fetch('/favorites')
+                .then(r => r.json())
+                .then(data => {
+                    favorites = data.favorites;
+                    displayFavorites();
+                })
+                .catch(e => console.error('Error loading favorites:', e));
+        }
+        
+        function displayFavorites() {
+            const container = document.getElementById('favoritesList');
+            container.innerHTML = '';
+            if (favorites.length === 0) {
+                container.innerHTML = '<p style="font-size: 12px; color: var(--text-muted);">No favorites yet</p>';
+                return;
+            }
+            favorites.forEach(fav => {
+                const btn = document.createElement('button');
+                btn.className = 'quick-btn';
+                btn.textContent = '❤️ ' + (fav.substring(0, 20) + (fav.length > 20 ? '...' : ''));
+                btn.title = fav;
+                btn.onclick = () => { messageInput.value = 'Tell me about ' + fav; sendMessage(); };
+                container.appendChild(btn);
+            });
+        }
+        
+        function loadHistory() {
+            fetch('/history')
+                .then(r => r.json())
+                .then(data => {
+                    const container = document.getElementById('historyList');
+                    container.innerHTML = '';
+                    if (data.history.length === 0) {
+                        container.innerHTML = '<p style="font-size: 12px; color: var(--text-muted);">No history</p>';
+                        return;
+                    }
+                        data.history.reverse().forEach(h => {
+                            const item = document.createElement('div');
+                            item.style.display = 'flex';
+                            item.style.gap = '6px';
+                            item.style.alignItems = 'center';
+
+                            const btn = document.createElement('button');
+                            btn.className = 'quick-btn';
+                            btn.style.flex = '1';
+                            btn.textContent = '📌 ' + h.query.substring(0, 22) + (h.query.length > 22 ? '...' : '');
+                            btn.title = h.query + '\n' + new Date(h.timestamp).toLocaleString();
+                            btn.onclick = () => { messageInput.value = h.query; sendMessage(); };
+
+                            const del = document.createElement('button');
+                            del.className = 'quick-btn';
+                            del.style.width = '36px';
+                            del.style.padding = '6px';
+                            del.style.fontSize = '13px';
+                            del.textContent = '✖';
+                            del.title = 'Delete this search';
+                            del.onclick = (e) => { e.stopPropagation(); deleteHistory(h.timestamp); };
+
+                            item.appendChild(btn);
+                            item.appendChild(del);
+                            container.appendChild(item);
+                        });
+                })
+                .catch(e => console.error('Error loading history:', e));
+        }
+        
+        function sendMessage() {
+            const message = messageInput.value.trim();
+            if (!message || isChatting) return;
+            
+            isChatting = true;
+            if (chatBox.querySelector('.empty-state')) {
+                chatBox.innerHTML = '';
+            }
+            
+            addMessage(message, 'user');
+            messageInput.value = '';
+            chatBox.scrollTop = chatBox.scrollHeight;
+            
+            fetch('/chat', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ message: message })
+            })
+            .then(r => r.json())
+            .then(data => {
+                addMessage(data.response, 'bot');
+                // If user's query seems unrelated to schemes, offer quick Google search
+                handleNonSchemeSuggestion(message, data.response);
+                chatBox.scrollTop = chatBox.scrollHeight;
+                loadHistory();
+                isChatting = false;
+            })
+            .catch(e => {
+                console.error('Error:', e);
+                addMessage('Sorry, there was an error processing your request.', 'bot');
+                isChatting = false;
+            });
+        }
+        
+        function addMessage(text, sender) {
+            const msgDiv = document.createElement('div');
+            msgDiv.className = 'message ' + sender + '-message';
+            const textDiv = document.createElement('div');
+            textDiv.className = 'text';
+            textDiv.innerHTML = formatMessage(text);
+            msgDiv.appendChild(textDiv);
+            chatBox.appendChild(msgDiv);
+        }
+        
+        function formatMessage(text) {
+            if (text.includes('Scheme:')) {
+                const schemes = text.split('Scheme:').filter(s => s.trim());
+                let html = '';
+                schemes.forEach(scheme => {
+                    const lines = scheme.trim().split('\n');
+                    const schemeName = lines[0].trim();
+                        const escaped = scheme.replace(/'/g, "\\'");
+                        html += '<div class="scheme-card"><strong>📋 Scheme:' + schemeName + '</strong>' +
+                            '<button class="fav-btn" onclick="toggleFavorite(\'' + schemeName.replace(/'/g, "\\'") + '\')" title="Add to favorites">♥</button>' +
+                            '<button class="copy-btn" onclick="copyScheme(\'' + schemeName.replace(/'/g, "\\'") + '\', \'' + escaped.replace(/\n/g, '\\n').replace(/\r/g,'') + '\')" title="Copy scheme">📋</button><br>';
+                    lines.slice(1).forEach(line => {
+                        if (line.trim()) html += line + '<br>';
+                    });
+                    html += '</div>';
+                });
+                return html;
+            }
+            return text.replace(/\n/g, '<br>');
+        }
+        
+        function toggleFavorite(schemeName) {
+            if (favorites.includes(schemeName)) {
+                fetch('/remove-favorite', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ scheme: schemeName })
+                }).then(r => r.json()).then(data => {
+                    favorites = data.favorites;
+                    displayFavorites();
+                    updateFavButton(schemeName);
+                }).catch(e => console.error('Error removing favorite:', e));
+            } else {
+                fetch('/favorites', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ scheme: schemeName })
+                }).then(r => r.json()).then(data => {
+                    favorites = data.favorites;
+                    displayFavorites();
+                    updateFavButton(schemeName);
+                }).catch(e => console.error('Error adding favorite:', e));
+            }
+        }
+        
+        function updateFavButton(schemeName) {
+            document.querySelectorAll('.fav-btn').forEach(btn => {
+                if (btn.parentElement.textContent.includes(schemeName)) {
+                    btn.classList.toggle('favorited');
+                }
+            });
+        }
+        
+        function toggleDarkMode() {
+            document.body.classList.toggle('dark-mode');
+            const session = updateSession({
+                darkMode: document.body.classList.contains('dark-mode')
+            });
+        }
+
+        // If user's query appears unrelated to government schemes, show a suggestion bar
+        const SCHEME_KEYWORDS = ['scheme','schemes','eligib','benefit','loan','grant','subsid','application','scholarship','pension','insurance','welfare','yojana','gst','pension','farm','farmer','business'];
+
+        function looksSchemeRelated(text) {
+            if (!text) return false;
+            const t = text.toLowerCase();
+            return SCHEME_KEYWORDS.some(k => t.includes(k));
+        }
+
+        function handleNonSchemeSuggestion(userQuery, botResponse) {
+            // remove any existing suggestion
+            const existing = document.getElementById('nonSchemeSuggestion');
+            if (existing) existing.remove();
+
+            // If user query contains scheme keywords, don't show suggestion
+            if (looksSchemeRelated(userQuery)) return;
+
+            // Otherwise create suggestion UI
+            const suggestion = document.createElement('div');
+            suggestion.id = 'nonSchemeSuggestion';
+            suggestion.style.margin = '12px 0 4px 0';
+            suggestion.style.display = 'flex';
+            suggestion.style.gap = '8px';
+            suggestion.style.alignItems = 'center';
+
+            const msg = document.createElement('div');
+            msg.textContent = "This doesn't look like a government-scheme query. Want me to search the web instead?";
+            msg.style.color = 'var(--text-muted)';
+            msg.style.fontSize = '13px';
+
+            const googleBtn = document.createElement('button');
+            googleBtn.className = 'quick-btn';
+            googleBtn.textContent = 'Search Google for: "' + (userQuery.length>40?userQuery.substring(0,40)+'...':userQuery) + '"';
+            googleBtn.onclick = () => {
+                const url = 'https://www.google.com/search?q=' + encodeURIComponent(userQuery);
+                window.open(url, '_blank');
+            };
+
+            suggestion.appendChild(msg);
+            suggestion.appendChild(googleBtn);
+
+            // append after the last bot message
+            const lastBot = Array.from(document.querySelectorAll('.bot-message')).pop();
+            if (lastBot) lastBot.parentNode.insertBefore(suggestion, lastBot.nextSibling);
+            else chatBox.appendChild(suggestion);
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+
+        // Export / Copy utilities
+        function exportChatPdf() {
+            try {
+                if (!window.jspdf || !window.jspdf.jsPDF) {
+                    showToast('PDF library not loaded');
+                    return;
+                }
+                const { jsPDF } = window.jspdf;
+                const doc = new jsPDF({ unit: 'pt', format: 'a4' });
+
+                const pageHeight = doc.internal.pageSize.getHeight();
+                const pageWidth = doc.internal.pageSize.getWidth();
+                const marginX = 42;
+                const topY = 96;
+                const bottomY = pageHeight - 42;
+                const textWidth = pageWidth - (marginX * 2);
+                const lineH = 15;
+                let y = topY;
+                let pageNo = 1;
+
+                function drawHeader() {
+                    doc.setFillColor(18, 33, 56);
+                    doc.rect(0, 0, pageWidth, 64, 'F');
+
+                    doc.setTextColor(255, 255, 255);
+                    doc.setFont('helvetica', 'bold');
+                    doc.setFontSize(15);
+                    doc.text('Government Schemes Chat Transcript (Point-wise)', marginX, 26);
+
+                    doc.setFont('helvetica', 'normal');
+                    doc.setFontSize(9);
+                    doc.text('Generated: ' + new Date().toLocaleString(), marginX, 44);
+
+                    doc.setTextColor(40, 40, 40);
+                }
+
+                function drawFooter() {
+                    doc.setDrawColor(210, 214, 220);
+                    doc.line(marginX, pageHeight - 24, pageWidth - marginX, pageHeight - 24);
+                    doc.setTextColor(110, 110, 110);
+                    doc.setFont('helvetica', 'normal');
+                    doc.setFontSize(9);
+                    doc.text('Page ' + pageNo, pageWidth - marginX - 36, pageHeight - 10);
+                    doc.setTextColor(40, 40, 40);
+                }
+
+                function newPage() {
+                    drawFooter();
+                    doc.addPage();
+                    pageNo += 1;
+                    drawHeader();
+                    y = topY;
+                }
+
+                drawHeader();
+
+                const messages = Array.from(document.querySelectorAll('.message'));
+                if (!messages.length) {
+                    doc.setFont('helvetica', 'italic');
+                    doc.setFontSize(12);
+                    doc.setTextColor(120, 120, 120);
+                    doc.text('No chat messages to export yet.', marginX, y);
+                    doc.setTextColor(40, 40, 40);
+                } else {
+                    doc.setFont('helvetica', 'bold');
+                    doc.setFontSize(11);
+                    doc.setTextColor(62, 62, 62);
+                    doc.text('Conversation in numbered points:', marginX, y);
+                    y += 20;
+
+                    messages.forEach((m, idx) => {
+                        const isUser = m.className.includes('user-message');
+                        const role = isUser ? 'User' : 'Assistant';
+                        const content = (m.querySelector('.text')?.innerText || '').replace(/\s+/g, ' ').trim();
+                        const safeText = content || '(empty message)';
+                        const pointPrefix = (idx + 1) + '. [' + role + '] ';
+                        const wrapped = doc.splitTextToSize(pointPrefix + safeText, textWidth);
+                        const blockHeight = wrapped.length * lineH + 8;
+
+                        if (y + blockHeight > bottomY) {
+                            newPage();
+                        }
+
+                        doc.setFont('helvetica', 'normal');
+                        doc.setFontSize(11);
+                        doc.setTextColor(isUser ? 24 : 45, isUser ? 62 : 84, isUser ? 112 : 120);
+                        doc.text(wrapped, marginX, y);
+
+                        doc.setDrawColor(225, 229, 235);
+                        doc.line(marginX, y + (wrapped.length * lineH) + 2, pageWidth - marginX, y + (wrapped.length * lineH) + 2);
+
+                        y += blockHeight + 8;
+                    });
+                }
+
+                drawFooter();
+                doc.save('gov-schemes-chat-' + Date.now() + '.pdf');
+                showToast('PDF exported');
+            } catch (e) {
+                console.error('PDF export error:', e);
+                showToast('Export failed');
+            }
+        }
+
+        function copyScheme(name, content) {
+            const text = 'Scheme: ' + name + '\n' + content.replace(/\\n/g, '\n');
+            navigator.clipboard.writeText(text).then(() => {
+                showToast('Copied: ' + name);
+            }).catch(e => { console.error('Clipboard error', e); showToast('Copy failed'); });
+        }
+
+        function showToast(msg) {
+            let t = document.getElementById('appToast');
+            if (!t) {
+                t = document.createElement('div');
+                t.id = 'appToast';
+                t.className = 'toast';
+                document.body.appendChild(t);
+            }
+            t.textContent = msg;
+            t.classList.add('show');
+            setTimeout(() => t.classList.remove('show'), 2000);
+        }
+
+        // Delete a specific history entry
+        function deleteHistory(timestamp) {
+            fetch('/delete-history', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ timestamp: timestamp })
+            }).then(r => r.json()).then(() => {
+                loadHistory();
+            }).catch(e => console.error('Error deleting history:', e));
+        }
+
+        // Clear all history
+        function clearHistory() {
+            if (!confirm('Clear all recent searches?')) return;
+            fetch('/clear-history', { method: 'POST' })
+                .then(r => r.json())
+                .then(() => loadHistory())
+                .catch(e => console.error('Error clearing history:', e));
+        }
+
+        // Start a new chat (clear chat messages but keep history)
+        function newChat() {
+            chatBox.innerHTML = '';
+            const empty = document.createElement('div');
+            empty.className = 'empty-state';
+            empty.innerHTML = '<div class="empty-state-icon">👋</div><h3>New Chat</h3><p style="margin-top:10px;color:var(--text-muted)">Ask about schemes, eligibility, or use the quick options on the left.</p>';
+            chatBox.appendChild(empty);
+            messageInput.focus();
+        }
+        
+        messageInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') sendMessage();
+        });
+        
+        // Initialize when page loads
+        window.addEventListener('load', initializeApp);
+    </script>
+</body>
+</html>
