@@ -1,9 +1,12 @@
-﻿from pathlib import Path
+from pathlib import Path
 
 import pandas as pd
 import streamlit as st
 
 from chatbot import build_chatbot
+
+
+DATASET_OPTIONS = ["data/schemes.csv", "data/schemes_large.csv"]
 
 
 st.set_page_config(
@@ -43,7 +46,7 @@ st.markdown(
             opacity: 0.95;
             font-size: 1.05rem;
         }
-        .chips {
+        .chip-row {
             display: flex;
             flex-wrap: wrap;
             gap: 0.55rem;
@@ -69,16 +72,6 @@ st.markdown(
         }
         .surface h2, .surface h3, .surface h4, .surface p, .surface li, .surface span, .surface label {
             color: #ecf4ff;
-        }
-        .surface [data-testid="stMarkdownContainer"] p {
-            color: #dbeafe;
-        }
-        section[data-testid="stSidebar"] {
-            background: linear-gradient(180deg, #0b1220 0%, #111b30 100%);
-            border-right: 1px solid rgba(56,189,248,0.18);
-        }
-        section[data-testid="stSidebar"] * {
-            color: #e5eefb;
         }
         div[data-testid="stMetric"] {
             background: linear-gradient(180deg, rgba(15,23,42,0.9), rgba(30,41,59,0.9));
@@ -117,16 +110,56 @@ st.markdown(
 )
 
 
-def scheme_summary_row(row: dict) -> dict:
+def row_value(row: dict, *keys: str) -> str:
+    for key in keys:
+        value = row.get(key, "")
+        if value:
+            return str(value)
+    return ""
+
+
+def summary_row(row: dict) -> dict:
     return {
-        "Scheme_Name": row.get("Scheme_Name", ""),
-        "Category": row.get("Category", ""),
-        "States": row.get("States", ""),
-        "Eligibility": row.get("Eligibility", ""),
-        "Benefits": row.get("Benefits", ""),
-        "Application_Process": row.get("Application_Process", ""),
-        "Official_Website": row.get("Official_Website", ""),
+        "Scheme_Name": row_value(row, "Scheme_Name"),
+        "Category": row_value(row, "Category"),
+        "State": row_value(row, "State", "States"),
+        "Eligibility": row_value(row, "Eligibility"),
+        "Benefits": row_value(row, "Benefits", "Description"),
+        "Application_Process": row_value(row, "Application_Process"),
+        "Official_Website": row_value(row, "Official_Website"),
     }
+
+
+def normalized_rows(rows: list[dict]) -> list[dict]:
+    return [summary_row(row) for row in rows]
+
+
+def load_bot(dataset_path: str):
+    if st.session_state.get("dataset_path") != dataset_path or "bot" not in st.session_state:
+        st.session_state.dataset_path = dataset_path
+        st.session_state.bot = build_chatbot(dataset_path)
+        st.session_state.chat_log = []
+    return st.session_state.bot
+
+
+def safe_search_response(bot, user_input: str):
+    result = bot.get_schemes_as_dataframe(user_input)
+    if isinstance(result, tuple):
+        schemes, _intent = result
+        if schemes:
+            return pd.DataFrame(normalized_rows(schemes))
+        return bot.generate_response(user_input)
+    return result
+
+
+def render_chat_history():
+    for message in st.session_state.get("chat_log", []):
+        with st.chat_message(message["role"]):
+            content = message["content"]
+            if isinstance(content, pd.DataFrame):
+                st.dataframe(content, use_container_width=True, hide_index=True)
+            else:
+                st.markdown(content)
 
 
 st.markdown(
@@ -134,7 +167,7 @@ st.markdown(
     <div class="hero">
         <h1>🇮🇳 Government Schemes Chatbot</h1>
         <p>Discover schemes quickly, compare benefits, and explore everything in elegant tables.</p>
-        <div class="chips">
+        <div class="chip-row">
             <span class="chip">🧠 NLP-powered</span>
             <span class="chip">📋 Table results</span>
             <span class="chip">⚡ Fast filtering</span>
@@ -146,9 +179,10 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-available_datasets = ["data/schemes.csv"]
-if Path("data/schemes_large.csv").exists():
-    available_datasets.append("data/schemes_large.csv")
+available_datasets = [path for path in DATASET_OPTIONS if Path(path).exists()]
+if not available_datasets:
+    st.error("No dataset files were found in the data/ folder.")
+    st.stop()
 
 if "dataset_path" not in st.session_state:
     st.session_state.dataset_path = available_datasets[0]
@@ -161,23 +195,13 @@ with st.sidebar:
         index=available_datasets.index(st.session_state.dataset_path),
         help="Choose the smaller dataset for speed or the large dataset for scale.",
     )
-    if selected_dataset != st.session_state.dataset_path:
-        st.session_state.dataset_path = selected_dataset
-        st.session_state.pop("bot", None)
-        st.session_state.pop("messages", None)
-        st.rerun()
 
-if "bot" not in st.session_state:
-    st.session_state.bot = build_chatbot(st.session_state.dataset_path)
+    bot = load_bot(selected_dataset)
 
-if "messages" not in st.session_state:
-    st.session_state.messages = []
-
-with st.sidebar:
     st.markdown("### 📊 Dataset Overview")
-    total_schemes = len(st.session_state.bot.df)
-    categories = len({row.get("Category", "") for row in st.session_state.bot.df if row.get("Category")})
-    states = len({row.get("States", "") for row in st.session_state.bot.df if row.get("States")})
+    total_schemes = len(bot.df)
+    categories = len({row_value(row, "Category") for row in bot.df if row_value(row, "Category")})
+    states = len({row_value(row, "State", "States") for row in bot.df if row_value(row, "State", "States")})
 
     col1, col2, col3 = st.columns(3)
     with col1:
@@ -198,48 +222,47 @@ with st.sidebar:
         st.caption(f"• {tip}")
 
 
+bot = load_bot(st.session_state.dataset_path)
+if "chat_log" not in st.session_state:
+    st.session_state.chat_log = []
+
+
 tab_search, tab_browse, tab_help = st.tabs(["🔍 Search", "📋 Browse", "❓ Help"])
 
 with tab_search:
     st.markdown('<div class="surface">', unsafe_allow_html=True)
     st.subheader("Search Schemes")
-    st.caption("Ask naturally; the answers return as structured tables.")
+    st.caption("Ask naturally; the answers return as structured tables when possible.")
 
-    example_cols = st.columns(4)
+    quick_cols = st.columns(4)
     quick_examples = [
         "Schemes for farmers",
         "Top 5 health schemes",
         "Women eligibility",
         "PM Kisan vs Ayushman Bharat",
     ]
-    for column, example in zip(example_cols, quick_examples):
+
+    for column, example in zip(quick_cols, quick_examples):
         with column:
             if st.button(example, use_container_width=True, key=f"quick_{example}"):
-                st.session_state["prefill_query"] = example
+                st.session_state.search_query = example
 
-    if st.session_state.get("prefill_query"):
-        st.info(f"Suggested query: {st.session_state['prefill_query']}")
+    query = st.text_input(
+        "Ask about schemes...",
+        value=st.session_state.get("search_query", ""),
+        placeholder="e.g. Schemes for farmers in Maharashtra",
+        key="search_query",
+    )
 
-    for message in st.session_state.messages:
-        with st.chat_message(message["role"]):
-            if isinstance(message["content"], str):
-                st.markdown(message["content"])
-            else:
-                st.dataframe(message["content"], use_container_width=True, hide_index=True)
-
-    user_input = st.chat_input("Ask about schemes...")
-    if user_input:
-        st.session_state.messages.append({"role": "user", "content": user_input})
-        schemes_data, _intent = st.session_state.bot.get_schemes_as_dataframe(user_input)
-
-        if schemes_data:
-            df_show = pd.DataFrame([scheme_summary_row(row) for row in schemes_data])
-            st.session_state.messages.append({"role": "assistant", "content": df_show})
+    if st.button("Search", type="primary", use_container_width=True):
+        if query.strip():
+            st.session_state.chat_log.append({"role": "user", "content": query.strip()})
+            response = safe_search_response(bot, query.strip())
+            st.session_state.chat_log.append({"role": "assistant", "content": response})
         else:
-            st.session_state.messages.append(
-                {"role": "assistant", "content": st.session_state.bot.generate_response(user_input)}
-            )
-        st.rerun()
+            st.warning("Please enter a scheme-related query.")
+
+    render_chat_history()
     st.markdown("</div>", unsafe_allow_html=True)
 
 with tab_browse:
@@ -248,12 +271,8 @@ with tab_browse:
     st.caption("Filter the database and inspect the table directly.")
 
     col_a, col_b, col_c = st.columns(3)
-    categories_list = ["All"] + sorted(
-        {row.get("Category", "") for row in st.session_state.bot.df if row.get("Category")}
-    )
-    states_list = ["All"] + sorted(
-        {row.get("States", "") for row in st.session_state.bot.df if row.get("States")}
-    )
+    categories_list = ["All"] + sorted({row_value(row, "Category") for row in bot.df if row_value(row, "Category")})
+    states_list = ["All"] + sorted({row_value(row, "State", "States") for row in bot.df if row_value(row, "State", "States")})
 
     with col_a:
         selected_category = st.selectbox("Category", categories_list, key="cat_filter")
@@ -262,20 +281,20 @@ with tab_browse:
     with col_c:
         search_text = st.text_input("Search by scheme name", key="search_filter")
 
-    filtered = st.session_state.bot.df
+    filtered = bot.df
     if selected_category != "All":
-        filtered = [row for row in filtered if row.get("Category") == selected_category]
+        filtered = [row for row in filtered if row_value(row, "Category") == selected_category]
     if selected_state != "All":
-        filtered = [row for row in filtered if selected_state in row.get("States", "All")]
+        filtered = [row for row in filtered if selected_state in row_value(row, "State", "States")]
     if search_text:
-        filtered = [row for row in filtered if search_text.lower() in row.get("Scheme_Name", "").lower()]
+        filtered = [row for row in filtered if search_text.lower() in row_value(row, "Scheme_Name").lower()]
 
     if filtered:
-        df_filtered = pd.DataFrame([scheme_summary_row(row) for row in filtered])
-        st.dataframe(df_filtered, use_container_width=True, height=470, hide_index=True)
+        st.dataframe(pd.DataFrame(normalized_rows(filtered)), use_container_width=True, height=470, hide_index=True)
         st.caption(f"Showing {len(filtered)} scheme(s)")
     else:
         st.info("No schemes found with the selected filters.")
+
     st.markdown("</div>", unsafe_allow_html=True)
 
 with tab_help:
@@ -323,7 +342,7 @@ with tab_help:
         #### Available fields
         - Scheme_Name
         - Category
-        - States
+        - State
         - Eligibility
         - Benefits
         - Application_Process

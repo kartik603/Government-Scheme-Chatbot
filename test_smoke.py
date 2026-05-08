@@ -1,7 +1,7 @@
 from chatbot import build_chatbot
 
 # Test with new base dataset
-bot = build_chatbot("data/schemes.csv")
+bot = build_chatbot("data/schemes_large.csv")
 print(f"✓ Loaded {len(bot.df)} schemes from base dataset")
 
 # Test a few queries

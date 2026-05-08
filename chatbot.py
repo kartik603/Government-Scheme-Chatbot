@@ -30,6 +30,17 @@ CATEGORY_KEYWORDS = [
     "senior", "child", "worker", "disabled", "sc/st", "schedule caste",
 ]
 
+SCHEME_QUERY_HINTS = [
+    "scheme", "schemes", "yojana", "yojan", "benefit", "benefits", "eligibility",
+    "apply", "application", "grant", "subsidy", "scholarship", "pension", "insurance",
+    "loan", "welfare", "support", "assistance", "farm", "farmer", "kisan", "women",
+    "woman", "female", "health", "medical", "student", "education", "business", "startup",
+]
+
+INSURANCE_AGRI_HINTS = {
+    "crop", "crops", "farm", "farmer", "kisan", "agri", "agriculture", "fasal", "bima",
+}
+
 # Query expansion and normalization for improved NLP matching.
 TOKEN_NORMALIZATION = {
     "maharastra": "maharashtra",
@@ -346,7 +357,20 @@ class SchemeChatbot:
                 state = keyword.title()
                 break
 
+        if category is None and "insurance" in lower_text:
+            if any(hint in lower_text for hint in INSURANCE_AGRI_HINTS):
+                category = "agriculture"
+            else:
+                category = "health"
+
         return QueryEntities(category=category, state=state)
+
+    def _has_scheme_signal(self, text: str) -> bool:
+        lower_text = text.lower()
+        if any(hint in lower_text for hint in SCHEME_QUERY_HINTS):
+            return True
+        entities = self.extract_entities(text)
+        return bool(entities.category or entities.state)
 
     def filter_schemes(self, category: Optional[str] = None, state: Optional[str] = None) -> List[Dict[str, str]]:
         filtered = list(self.df)
@@ -465,6 +489,26 @@ class SchemeChatbot:
             return None
         return self.df[best_idx]
 
+    def _best_scheme_match_with_score(self, text: str) -> Tuple[Optional[Dict[str, str]], float]:
+        candidate_indices = self._candidate_indices(text)
+        if not candidate_indices:
+            return None, 0.0
+
+        query_vector = self._get_query_vector(text)
+        best_idx = None
+        best_score = -1.0
+        for idx in candidate_indices:
+            name_score = self._similarity_score_from_vectors(query_vector, self.name_vectors[idx])
+            full_score = self._similarity_score_from_vectors(query_vector, self.scheme_vectors[idx])
+            score = (0.7 * name_score) + (0.3 * full_score)
+            if score > best_score:
+                best_score = score
+                best_idx = idx
+
+        if best_idx is None:
+            return None, 0.0
+        return self.df[best_idx], best_score
+
     def _compare_schemes_response(self, left_query: str, right_query: str) -> str:
         left_scheme = self._best_scheme_match(left_query)
         right_scheme = self._best_scheme_match(right_query)
@@ -505,6 +549,16 @@ class SchemeChatbot:
             return schemes, "comparison"
 
         intent, confidence = self.predict_intent(normalized_query)
+        best_match, best_score = self._best_scheme_match_with_score(normalized_query)
+        if not self._has_scheme_signal(normalized_query) and best_score < 0.08:
+            return (
+                "I can help with government schemes, eligibility, benefits, or comparisons. "
+                "Try asking about a scheme name, category like farmers or women, or a state."
+            )
+
+        if not self._has_scheme_signal(normalized_query) and confidence < 0.45:
+            return [], "fallback"
+
         entities = self.extract_entities(normalized_query)
         filtered = self.filter_schemes(entities.category, entities.state)
         filtered_indices = self.filter_scheme_indices(entities.category, entities.state)
@@ -559,12 +613,16 @@ class SchemeChatbot:
             filtered = list(self.df)
             filtered_indices = list(range(len(self.df)))
 
+        best_match, best_score = self._best_scheme_match_with_score(normalized_query)
+        if not self._has_scheme_signal(normalized_query) and best_score < 0.08:
+            return (
+                "I can help with government schemes, eligibility, benefits, or comparisons. "
+                "Try asking about a scheme name, category like farmers or women, or a state."
+            )
+
         if intent == "scheme_info":
-            best_rows = self._rank_by_indices(normalized_query, self._candidate_indices(normalized_query), top_n=1)
-            if best_rows:
-                row = best_rows[0]
-                if self._scheme_matches_name(normalized_query, row) or self._similarity_score(normalized_query, row) > 0.05:
-                    return self._format_scheme_response(row, normalized_query, include_category=True)
+            if best_match and best_score >= 0.08:
+                return self._format_scheme_response(best_match, normalized_query, include_category=True)
 
         if intent == "eligibility_check":
             if not filtered:
@@ -600,5 +658,5 @@ class SchemeChatbot:
             print(f"Bot: {self.generate_response(user_input)}\n")
 
 
-def build_chatbot(dataset_path: str = "data/schemes.csv") -> SchemeChatbot:
+def build_chatbot(dataset_path: str = "data/schemes_large.csv") -> SchemeChatbot:
     return SchemeChatbot(dataset_path)

@@ -4,7 +4,7 @@ from pathlib import Path
 
 BASE_DATASET = Path("data/schemes.csv")
 OUTPUT_DATASET = Path("data/schemes_large.csv")
-TARGET_ROWS = 100_000
+TARGET_ROWS = 100
 
 STATE_VARIANTS = [
     "Maharashtra", "Uttar Pradesh", "Karnataka", "Tamil Nadu", "Gujarat",
@@ -62,5 +62,8 @@ def main():
         raise ValueError("Base dataset is empty.")
 
     rows = build_large_dataset(base_rows, TARGET_ROWS)
+    write_rows(OUTPUT_DATASET, rows)
+
+
 if __name__ == "__main__":
     main()

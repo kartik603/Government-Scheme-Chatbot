@@ -277,6 +277,43 @@
             opacity: 1;
             color: #ff6b6b;
         }
+
+        .scheme-card .scheme-actions {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin: 8px 0 6px;
+        }
+
+        .scheme-card .copy-btn,
+        .scheme-card .more-info-btn {
+            border: none;
+            border-radius: 999px;
+            cursor: pointer;
+            font-size: 12px;
+            padding: 6px 10px;
+            transition: all 0.2s ease;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .scheme-card .copy-btn {
+            background: rgba(255, 255, 255, 0.08);
+            color: var(--text-light);
+        }
+
+        .scheme-card .more-info-btn {
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            color: white;
+        }
+
+        .scheme-card .copy-btn:hover,
+        .scheme-card .more-info-btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 14px rgba(0, 0, 0, 0.18);
+        }
         
         .input-area {
             padding: 20px;
@@ -446,7 +483,6 @@
                     <p>Discover the perfect government scheme for you</p>
                 </div>
                 <div class="stats">
-                    <div class="stat-item">35+ Schemes</div>
                     <div class="stat-item">13 Categories</div>
                     <div class="stat-item">AI Powered</div>
                     <button id="exportBtn" class="quick-btn" style="width:auto;padding:6px 10px;font-size:13px;margin-left:8px;" onclick="exportChatPdf()">Export PDF</button>
@@ -649,10 +685,19 @@
                 schemes.forEach(scheme => {
                     const lines = scheme.trim().split('\n');
                     const schemeName = lines[0].trim();
-                        const escaped = scheme.replace(/'/g, "\\'");
-                        html += '<div class="scheme-card"><strong>📋 Scheme:' + schemeName + '</strong>' +
-                            '<button class="fav-btn" onclick="toggleFavorite(\'' + schemeName.replace(/'/g, "\\'") + '\')" title="Add to favorites">♥</button>' +
-                            '<button class="copy-btn" onclick="copyScheme(\'' + schemeName.replace(/'/g, "\\'") + '\', \'' + escaped.replace(/\n/g, '\\n').replace(/\r/g,'') + '\')" title="Copy scheme">📋</button><br>';
+                    const escaped = scheme.replace(/'/g, "\\'");
+                    const escapedName = schemeName.replace(/'/g, "\\'");
+                    const escapedContent = escaped.replace(/\n/g, '\\n').replace(/\r/g, '');
+                    const googleUrl = 'https://www.google.com/search?q=' + encodeURIComponent('"' + schemeName + '" government scheme details');
+                    const isIntroLine = schemeName.toLowerCase().startsWith('here are some matching schemes');
+                    html += '<div class="scheme-card"><strong>📋 Scheme: ' + schemeName + '</strong>';
+                    if (!isIntroLine) {
+                        html += '<button class="fav-btn" onclick="toggleFavorite(\'' + escapedName + '\')" title="Add to favorites">♥</button>' +
+                            '<div class="scheme-actions">' +
+                            "<button class=\"copy-btn\" onclick=\"copyScheme('" + escapedName + "', '" + escapedContent + "')\" title=\"Copy scheme\">📋 Copy</button>" +
+                            '<a class="more-info-btn" href="' + googleUrl + '" target="_blank" rel="noopener noreferrer" title="Search Google for more details">🔎 More info</a>' +
+                            '</div>';
+                    }
                     lines.slice(1).forEach(line => {
                         if (line.trim()) html += line + '<br>';
                     });
@@ -662,7 +707,7 @@
             }
             return text.replace(/\n/g, '<br>');
         }
-        
+
         function toggleFavorite(schemeName) {
             if (favorites.includes(schemeName)) {
                 fetch('/remove-favorite', {
@@ -759,40 +804,63 @@
                 }
                 const { jsPDF } = window.jspdf;
                 const doc = new jsPDF({ unit: 'pt', format: 'a4' });
+                doc.setProperties({
+                    title: 'Government Schemes Chat Transcript',
+                    subject: 'Exported chat conversation',
+                    author: 'Government Schemes Chatbot'
+                });
+                doc.setLineHeightFactor(1.25);
 
                 const pageHeight = doc.internal.pageSize.getHeight();
                 const pageWidth = doc.internal.pageSize.getWidth();
                 const marginX = 42;
-                const topY = 96;
-                const bottomY = pageHeight - 42;
-                const textWidth = pageWidth - (marginX * 2);
+                const topY = 118;
+                const bottomY = pageHeight - 54;
+                const cardWidth = pageWidth - (marginX * 2);
+                const innerWidth = cardWidth - 28;
                 const lineH = 15;
                 let y = topY;
                 let pageNo = 1;
+                const exportDate = new Date();
+                const fileStamp = exportDate.toISOString().replace(/[:.]/g, '-').slice(0, 19);
+                const messages = Array.from(document.querySelectorAll('.message'));
 
                 function drawHeader() {
-                    doc.setFillColor(18, 33, 56);
-                    doc.rect(0, 0, pageWidth, 64, 'F');
+                    doc.setFillColor(16, 28, 48);
+                    doc.rect(0, 0, pageWidth, 92, 'F');
+                    doc.setFillColor(102, 126, 234);
+                    doc.rect(0, 0, pageWidth, 6, 'F');
 
                     doc.setTextColor(255, 255, 255);
                     doc.setFont('helvetica', 'bold');
-                    doc.setFontSize(15);
-                    doc.text('Government Schemes Chat Transcript (Point-wise)', marginX, 26);
+                    doc.setFontSize(18);
+                    doc.text('Government Schemes Chat Transcript', marginX, 32);
 
                     doc.setFont('helvetica', 'normal');
                     doc.setFontSize(9);
-                    doc.text('Generated: ' + new Date().toLocaleString(), marginX, 44);
+                    doc.text('Formatted export with message cards and clean pagination', marginX, 50);
+                    doc.text('Generated: ' + exportDate.toLocaleString(), marginX, 64);
+
+                    doc.setFillColor(26, 39, 66);
+                    doc.roundedRect(pageWidth - marginX - 164, 22, 164, 48, 10, 10, 'F');
+                    doc.setFont('helvetica', 'bold');
+                    doc.setFontSize(11);
+                    doc.text('Conversation', pageWidth - marginX - 148, 41);
+                    doc.setFont('helvetica', 'normal');
+                    doc.setFontSize(9);
+                    doc.text(messages.length + ' messages', pageWidth - marginX - 148, 56);
 
                     doc.setTextColor(40, 40, 40);
                 }
 
                 function drawFooter() {
                     doc.setDrawColor(210, 214, 220);
-                    doc.line(marginX, pageHeight - 24, pageWidth - marginX, pageHeight - 24);
+                    doc.line(marginX, pageHeight - 28, pageWidth - marginX, pageHeight - 28);
                     doc.setTextColor(110, 110, 110);
                     doc.setFont('helvetica', 'normal');
                     doc.setFontSize(9);
-                    doc.text('Page ' + pageNo, pageWidth - marginX - 36, pageHeight - 10);
+                    doc.text('Page ' + pageNo, pageWidth - marginX - 36, pageHeight - 14);
+                    doc.text('Government Schemes Chatbot', marginX, pageHeight - 14);
                     doc.setTextColor(40, 40, 40);
                 }
 
@@ -804,49 +872,67 @@
                     y = topY;
                 }
 
+                function ensureSpace(blockHeight) {
+                    if (y + blockHeight > bottomY) {
+                        newPage();
+                    }
+                }
+
                 drawHeader();
 
-                const messages = Array.from(document.querySelectorAll('.message'));
                 if (!messages.length) {
-                    doc.setFont('helvetica', 'italic');
-                    doc.setFontSize(12);
-                    doc.setTextColor(120, 120, 120);
-                    doc.text('No chat messages to export yet.', marginX, y);
-                    doc.setTextColor(40, 40, 40);
-                } else {
+                    const emptyBoxHeight = 86;
+                    ensureSpace(emptyBoxHeight);
+                    doc.setFillColor(245, 247, 250);
+                    doc.setDrawColor(218, 224, 232);
+                    doc.roundedRect(marginX, y, cardWidth, emptyBoxHeight, 12, 12, 'FD');
                     doc.setFont('helvetica', 'bold');
-                    doc.setFontSize(11);
-                    doc.setTextColor(62, 62, 62);
-                    doc.text('Conversation in numbered points:', marginX, y);
-                    y += 20;
-
+                    doc.setFontSize(13);
+                    doc.setTextColor(58, 69, 89);
+                    doc.text('No chat messages to export yet.', marginX + 18, y + 34);
+                    doc.setFont('helvetica', 'normal');
+                    doc.setFontSize(10);
+                    doc.setTextColor(111, 121, 137);
+                    doc.text('Start a conversation and export again to generate a formatted PDF transcript.', marginX + 18, y + 56);
+                    y += emptyBoxHeight + 12;
+                } else {
                     messages.forEach((m, idx) => {
                         const isUser = m.className.includes('user-message');
                         const role = isUser ? 'User' : 'Assistant';
                         const content = (m.querySelector('.text')?.innerText || '').replace(/\s+/g, ' ').trim();
                         const safeText = content || '(empty message)';
-                        const pointPrefix = (idx + 1) + '. [' + role + '] ';
-                        const wrapped = doc.splitTextToSize(pointPrefix + safeText, textWidth);
-                        const blockHeight = wrapped.length * lineH + 8;
+                        const palette = isUser
+                            ? { bg: [232, 240, 255], text: [25, 40, 70], label: [58, 94, 190], border: [168, 189, 245], accent: [102, 126, 234] }
+                            : { bg: [243, 247, 252], text: [31, 51, 77], label: [42, 103, 152], border: [201, 213, 226], accent: [52, 85, 120] };
+                        const wrapped = doc.splitTextToSize(safeText, innerWidth);
+                        const blockHeight = (wrapped.length * lineH) + 38;
 
-                        if (y + blockHeight > bottomY) {
-                            newPage();
-                        }
+                        ensureSpace(blockHeight + 12);
+
+                        doc.setFillColor(palette.bg[0], palette.bg[1], palette.bg[2]);
+                        doc.setDrawColor(palette.border[0], palette.border[1], palette.border[2]);
+                        doc.setLineWidth(1);
+                        doc.roundedRect(marginX, y, cardWidth, blockHeight, 12, 12, 'FD');
+
+                        doc.setFillColor(palette.accent[0], palette.accent[1], palette.accent[2]);
+                        doc.rect(marginX, y, 6, blockHeight, 'F');
+
+                        doc.setFont('helvetica', 'bold');
+                        doc.setFontSize(10);
+                        doc.setTextColor(palette.label[0], palette.label[1], palette.label[2]);
+                        doc.text((idx + 1) + '. ' + role, marginX + 16, y + 18);
 
                         doc.setFont('helvetica', 'normal');
                         doc.setFontSize(11);
-                        doc.setTextColor(isUser ? 24 : 45, isUser ? 62 : 84, isUser ? 112 : 120);
-                        doc.text(wrapped, marginX, y);
+                        doc.setTextColor(palette.text[0], palette.text[1], palette.text[2]);
+                        doc.text(wrapped, marginX + 16, y + 38);
 
-                        doc.setDrawColor(225, 229, 235);
-                        doc.line(marginX, y + (wrapped.length * lineH) + 2, pageWidth - marginX, y + (wrapped.length * lineH) + 2);
-
-                        y += blockHeight + 8;
+                        y += blockHeight + 12;
                     });
                 }
 
                 drawFooter();
-                doc.save('gov-schemes-chat-' + Date.now() + '.pdf');
+                doc.save('gov-schemes-chat-transcript-' + fileStamp + '.pdf');
                 showToast('PDF exported');
             } catch (e) {
                 console.error('PDF export error:', e);
